@@ -26,7 +26,7 @@ jobs:
 
     env:
       DATABASE_URL: mysql+pymysql://root:rootpassword@127.0.0.1:3306/sentinelbook_db
-
+      JWT_SECRET_KEY: sentinelbook-dev-secret-change-in-production
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
