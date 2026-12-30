@@ -5,6 +5,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    Index,
     Integer,
     String,
     TIMESTAMP,
@@ -48,4 +49,13 @@ class Booking(Base):
     status = Column(Enum("confirmed", "cancelled", name="booking_status"), default="confirmed")
     created_at = Column(TIMESTAMP, server_default=func.now())
 
-    __table_args__ = (CheckConstraint("end_time > start_time", name="chk_valid_time_range"),)
+    __table_args__ = (
+        CheckConstraint("end_time > start_time", name="chk_valid_time_range"),
+        Index(
+            "idx_bookings_resource_time",
+            "resource_id",
+            "status",
+            "start_time",
+            "end_time",
+        ),
+    )
