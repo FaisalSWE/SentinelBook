@@ -41,3 +41,33 @@ def create_resource(payload: ResourceCreate, db: Session = Depends(get_db)):
 @router.get("/resources", response_model=list[ResourceResponse])
 def list_resources(db: Session = Depends(get_db)):
     return db.query(Resource).filter(Resource.is_active.is_(True)).all()
+
+from argon2.exceptions import VerifyMismatchError
+from pydantic import BaseModel
+
+from app.auth import create_access_token
+
+
+class LoginRequest(BaseModel):
+    email: str
+    password: str
+
+
+class TokenResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+
+
+@router.post("/auth/login", response_model=TokenResponse)
+def login(payload: LoginRequest, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == payload.email).first()
+    if not user:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    try:
+        ph.verify(user.password_hash, payload.password)
+    except VerifyMismatchError:
+        raise HTTPException(status_code=401, detail="Invalid email or password")
+
+    token = create_access_token(user_id=user.id, role=user.role)
+    return {"access_token": token, "token_type": "bearer"}
