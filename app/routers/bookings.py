@@ -12,20 +12,20 @@ router = APIRouter(prefix="/bookings", tags=["Bookings"])
 @router.post("/", response_model=BookingResponse, status_code=status.HTTP_201_CREATED)
 def create_booking(payload: BookingCreate, db: Session = Depends(get_db)):
     try:
-        # 1. Verify user exists
-        user = db.query(User).filter(User.id == payload.user_id).first()
-        if not user:
-            raise HTTPException(status_code=404, detail="User not found")
-
-        # 2. Lock the resource row to prevent race conditions (double-booking)
+        # 1. Lock the resource row FIRST (before any plain SELECT) to avoid stale REPEATABLE READ snapshots
         resource = (
             db.query(Resource)
-            .filter(Resource.id == payload.resource_id, Resource.is_active == True)
+            .filter(Resource.id == payload.resource_id, Resource.is_active.is_(True))
             .with_for_update()
             .first()
         )
         if not resource:
             raise HTTPException(status_code=404, detail="Active resource not found")
+
+        # 2. Verify user exists
+        user = db.query(User).filter(User.id == payload.user_id).first()
+        if not user:
+            raise HTTPException(status_code=404, detail="User not found")
 
         # 3. Check for overlapping confirmed bookings using our composite index
         conflict = (
@@ -62,9 +62,12 @@ def create_booking(payload: BookingCreate, db: Session = Depends(get_db)):
     except HTTPException:
         db.rollback()
         raise
-    except Exception as e:
+    except Exception:
         db.rollback()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(
+            status_code=500,
+            detail="Internal server error while creating booking",
+        )
 
 
 @router.get("/", response_model=list[BookingResponse])

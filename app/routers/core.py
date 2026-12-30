@@ -1,4 +1,4 @@
-import hashlib
+from argon2 import PasswordHasher
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,7 @@ from app.models.schemas import (
 )
 
 router = APIRouter(tags=["Users & Resources"])
+ph = PasswordHasher()
 
 
 @router.post("/users", response_model=UserResponse, status_code=status.HTTP_201_CREATED)
@@ -20,8 +21,7 @@ def create_user(payload: UserCreate, db: Session = Depends(get_db)):
     if existing:
         raise HTTPException(status_code=409, detail="Email already registered")
 
-    # Simple hash for now (we can upgrade to bcrypt later)
-    password_hash = hashlib.sha256(payload.password.encode()).hexdigest()
+    password_hash = ph.hash(payload.password)
     user = User(full_name=payload.full_name, email=payload.email, password_hash=password_hash)
     db.add(user)
     db.commit()
@@ -40,4 +40,4 @@ def create_resource(payload: ResourceCreate, db: Session = Depends(get_db)):
 
 @router.get("/resources", response_model=list[ResourceResponse])
 def list_resources(db: Session = Depends(get_db)):
-    return db.query(Resource).filter(Resource.is_active == True).all()
+    return db.query(Resource).filter(Resource.is_active.is_(True)).all()
