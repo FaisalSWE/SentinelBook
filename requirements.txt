@@ -9,3 +9,4 @@ pytest-cov
 httpx
 argon2-cffi
 pip install PyJWT
+alembic
